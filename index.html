@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Special Relativity Visualizer</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:      #0d1117;
+  --surface: #161b22;
+  --border:  #30363d;
+  --muted:   #8b949e;
+  --text:    #e6edf3;
+  --blue:    #58a6ff;
+  --orange:  #f78166;
+  --yellow:  #e3b341;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 32px 20px 48px;
+  gap: 28px;
+}
+
+header { text-align: center; }
+
+header h1 {
+  font-size: 1.8rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  background: linear-gradient(135deg, var(--blue) 0%, #a371f7 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 6px;
+}
+
+header p { font-size: 0.875rem; color: var(--muted); }
+
+.layout {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+  width: 100%;
+  max-width: 1160px;
+}
+
+.canvas-wrap {
+  flex: 1;
+  position: relative;
+}
+
+canvas {
+  display: block;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  cursor: crosshair;
+}
+
+/* Hover tooltip */
+#hover-info {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  background: rgba(22, 27, 34, 0.92);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 0.75rem;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  color: var(--muted);
+  pointer-events: none;
+  line-height: 1.7;
+  display: none;
+  backdrop-filter: blur(8px);
+}
+
+#hover-info .blue  { color: var(--blue); }
+#hover-info .orange { color: var(--orange); }
+
+/* Sidebar */
+.sidebar {
+  width: 272px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px;
+}
+
+.card-title {
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  margin-bottom: 14px;
+}
+
+/* Slider */
+.slider-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 12px;
+}
+
+.slider-label { font-size: 0.9rem; }
+
+.slider-value {
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--blue);
+}
+
+input[type=range] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--blue) 0%,
+    var(--blue) var(--pct, 0%),
+    var(--border) var(--pct, 0%)
+  );
+  outline: none;
+  cursor: pointer;
+}
+
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--blue);
+  border: 2.5px solid var(--bg);
+  box-shadow: 0 0 0 2px var(--blue), 0 2px 10px rgba(88,166,255,0.35);
+  cursor: pointer;
+  transition: box-shadow 0.15s;
+}
+
+input[type=range]:hover::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px rgba(88,166,255,0.28), 0 2px 10px rgba(88,166,255,0.35);
+}
+
+.slider-limits {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 0.7rem;
+  color: var(--muted);
+  font-family: monospace;
+}
+
+/* Stat rows */
+.stat-grid { display: flex; flex-direction: column; gap: 7px; }
+
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 10px;
+  background: rgba(255,255,255,0.025);
+  border-radius: 7px;
+  border: 1px solid rgba(255,255,255,0.05);
+}
+
+.stat-label { font-size: 0.775rem; color: var(--muted); }
+
+.stat-value {
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* Legend */
+.legend-list { display: flex; flex-direction: column; gap: 9px; }
+
+.legend-item { display: flex; align-items: center; gap: 10px; font-size: 0.78rem; color: var(--muted); }
+
+.legend-swatch {
+  width: 26px;
+  height: 3px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.legend-swatch.dashed {
+  background: none;
+  border-top: 2px dashed;
+  height: 0;
+}
+
+/* Formula area */
+.formula {
+  background: rgba(255,255,255,0.025);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-size: 0.75rem;
+  color: var(--muted);
+  line-height: 1.9;
+}
+
+.formula .highlight { color: var(--text); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Special Relativity Visualizer</h1>
+  <p>Minkowski spacetime diagram &nbsp;&middot;&nbsp; Lorentz boost between inertial frames</p>
+</header>
+
+<div class="layout">
+  <div class="canvas-wrap">
+    <canvas id="canvas"></canvas>
+    <div id="hover-info"></div>
+  </div>
+
+  <aside class="sidebar">
+
+    <div class="card">
+      <div class="card-title">Lorentz Boost</div>
+      <div class="slider-header">
+        <span class="slider-label">&#946; &nbsp;= v/c</span>
+        <span class="slider-value" id="beta-display">0.000</span>
+      </div>
+      <input type="range" id="beta-slider" min="0" max="0.99" step="0.005" value="0">
+      <div class="slider-limits"><span>0 (rest)</span><span>0.99 (&asymp;c)</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Relativistic Quantities</div>
+      <div class="stat-grid">
+        <div class="stat-row">
+          <span class="stat-label">Lorentz factor &#947;</span>
+          <span class="stat-value" id="s-gamma">1.0000</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Time dilation</span>
+          <span class="stat-value" id="s-td">1.0000&#215;</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Length contraction</span>
+          <span class="stat-value" id="s-lc">1.0000&#215;</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Rapidity &phi;</span>
+          <span class="stat-value" id="s-rap">0.0000</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Axis tilt angle</span>
+          <span class="stat-value" id="s-ang">0.00&deg;</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Lorentz Transform</div>
+      <div class="formula">
+        x&prime; &nbsp;= <span class="highlight">&#947;</span>(x &minus; &#946;&thinsp;ct)<br>
+        ct&prime; = <span class="highlight">&#947;</span>(ct &minus; &#946;&thinsp;x)
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Legend</div>
+      <div class="legend-list">
+        <div class="legend-item">
+          <div class="legend-swatch" style="background:var(--blue)"></div>
+          <span>Rest frame S &nbsp;(x, ct)</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-swatch" style="background:var(--orange)"></div>
+          <span>Boosted frame S&prime; &nbsp;(x&prime;, ct&prime;)</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-swatch dashed" style="border-color:var(--yellow)"></div>
+          <span>Light cone &nbsp;(slope &#177;1)</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-swatch dashed" style="border-color:rgba(255,255,255,0.3)"></div>
+          <span>Calibration hyperbolae</span>
+        </div>
+      </div>
+    </div>
+
+  </aside>
+</div>
+
+<script>
+const canvas  = document.getElementById('canvas');
+const ctx     = canvas.getContext('2d');
+const slider  = document.getElementById('beta-slider');
+const hoverEl = document.getElementById('hover-info');
+
+// Logical canvas dimensions
+const CW = 820, CH = 700;
+
+// HiDPI
+const dpr = window.devicePixelRatio || 1;
+canvas.width  = CW * dpr;
+canvas.height = CH * dpr;
+canvas.style.width  = CW + 'px';
+canvas.style.height = CH + 'px';
+ctx.scale(dpr, dpr);
+
+// Origin and scale
+const ox = CW / 2;
+const oy = CH / 2;
+const SCALE = 58; // px per spacetime unit
+
+// Coordinate transforms
+function toCanvas(x, ct) {
+  return [ox + x * SCALE, oy - ct * SCALE];
+}
+
+function fromCanvas(px, py) {
+  return [(px - ox) / SCALE, (oy - py) / SCALE];
+}
+
+// Clip a parametric line (x0+t·dx, ct0+t·dct) to the canvas and draw it.
+function clipLine(x0, ct0, dx, dct) {
+  const xMin = -ox / SCALE,        xMax = (CW - ox) / SCALE;
+  const ctMin = (oy - CH) / SCALE, ctMax = oy / SCALE;
+
+  let tMin = -1e9, tMax = 1e9;
+
+  if (Math.abs(dx) > 1e-12) {
+    const a = (xMin - x0) / dx, b = (xMax - x0) / dx;
+    tMin = Math.max(tMin, Math.min(a, b));
+    tMax = Math.min(tMax, Math.max(a, b));
+  } else if (x0 < xMin - 1e-9 || x0 > xMax + 1e-9) return;
+
+  if (Math.abs(dct) > 1e-12) {
+    const a = (ctMin - ct0) / dct, b = (ctMax - ct0) / dct;
+    tMin = Math.max(tMin, Math.min(a, b));
+    tMax = Math.min(tMax, Math.max(a, b));
+  } else if (ct0 < ctMin - 1e-9 || ct0 > ctMax + 1e-9) return;
+
+  if (tMin >= tMax - 1e-12) return;
+
+  const [px1, py1] = toCanvas(x0 + tMin * dx, ct0 + tMin * dct);
+  const [px2, py2] = toCanvas(x0 + tMax * dx, ct0 + tMax * dct);
+  ctx.beginPath();
+  ctx.moveTo(px1, py1);
+  ctx.lineTo(px2, py2);
+  ctx.stroke();
+}
+
+// Draw one branch of a calibration hyperbola.
+// spacelike: x²-ct²=n² → x=n·cosh(s), ct=n·sinh(s), sign controls which branch.
+// timelike:  ct²-x²=n² → ct=n·cosh(s), x=n·sinh(s), sign controls which branch.
+function drawHyperbolaBranch(n, type, sign) {
+  const steps = 300;
+  const sMax  = 4;
+  ctx.beginPath();
+  let started = false;
+  for (let i = 0; i <= steps; i++) {
+    const s  = -sMax + (2 * sMax * i / steps);
+    let x, ct;
+    if (type === 'space') { x = sign * n * Math.cosh(s); ct = n * Math.sinh(s); }
+    else                  { x = n * Math.sinh(s); ct = sign * n * Math.cosh(s); }
+    const [px, py] = toCanvas(x, ct);
+    // Stay inside a padded canvas for smooth curves
+    if (px < -20 || px > CW + 20 || py < -20 || py > CH + 20) { started = false; continue; }
+    if (!started) { ctx.moveTo(px, py); started = true; }
+    else           ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+}
+
+function updateSliderFill() {
+  const pct = (parseFloat(slider.value) / 0.99 * 100).toFixed(2);
+  slider.style.setProperty('--pct', pct + '%');
+}
+
+// ── Main draw ────────────────────────────────────────────────────────────────
+function draw(mouseX, mouseY) {
+  ctx.clearRect(0, 0, CW, CH);
+
+  // Background
+  ctx.fillStyle = '#0d1117';
+  ctx.fillRect(0, 0, CW, CH);
+
+  const beta  = parseFloat(slider.value);
+  const gamma = 1 / Math.sqrt(1 - beta * beta);
+  const phi   = Math.atanh(beta);   // rapidity
+  const angle = Math.atan(beta) * 180 / Math.PI;
+
+  // Update sidebar values
+  document.getElementById('beta-display').textContent = beta.toFixed(3);
+  document.getElementById('s-gamma').textContent = gamma.toFixed(4);
+  document.getElementById('s-td').textContent    = gamma.toFixed(4) + '\u00D7';
+  document.getElementById('s-lc').textContent    = (1 / gamma).toFixed(4) + '\u00D7';
+  document.getElementById('s-rap').textContent   = phi.toFixed(4);
+  document.getElementById('s-ang').textContent   = angle.toFixed(2) + '\u00B0';
+  updateSliderFill();
+
+  // How many grid units fit on screen
+  const gridR = Math.ceil(Math.max(CW, CH) / (2 * SCALE)) + 2;
+
+  // ── REST FRAME GRID ─────────────────────────────────────────────────────
+  ctx.strokeStyle = 'rgba(88,166,255,0.08)';
+  ctx.lineWidth = 1;
+  for (let i = -gridR; i <= gridR; i++) {
+    if (i === 0) continue;
+    clipLine(i, 0, 0, 1);   // vertical: constant x
+    clipLine(0, i, 1, 0);   // horizontal: constant ct
+  }
+
+  // ── BOOSTED FRAME GRID ──────────────────────────────────────────────────
+  if (beta > 0.005) {
+    ctx.strokeStyle = 'rgba(247,129,102,0.09)';
+    ctx.lineWidth = 1;
+    for (let n = -gridR; n <= gridR; n++) {
+      if (n === 0) continue;
+      // ct'=n lines: through (0, n/γ) with direction (1, β)
+      clipLine(0, n / gamma, 1, beta);
+      // x'=n lines: through (n/γ, 0) with direction (β, 1)
+      clipLine(n / gamma, 0, beta, 1);
+    }
+  }
+
+  // ── LINES OF SIMULTANEITY (constant ct′) ────────────────────────────────
+  // Lines where ct′ = n are parallel to x′ and pass through (0, n/γ) in S.
+  if (beta > 0.01) {
+    ctx.strokeStyle = 'rgba(247,129,102,0.55)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([5, 6]);
+    for (let n = -gridR; n <= gridR; n++) {
+      if (n === 0) continue;
+      clipLine(0, n / gamma, 1, beta);
+    }
+    ctx.setLineDash([]);
+  }
+
+  // ── CALIBRATION HYPERBOLAE ──────────────────────────────────────────────
+  // The invariant hyperbolae pass through every unit tick on every frame's axes.
+  ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 6]);
+  for (let n = 1; n <= 5; n++) {
+    drawHyperbolaBranch(n, 'space',  1);
+    drawHyperbolaBranch(n, 'space', -1);
+    drawHyperbolaBranch(n, 'time',   1);
+    drawHyperbolaBranch(n, 'time',  -1);
+  }
+  ctx.setLineDash([]);
+
+  // ── LIGHT CONE ──────────────────────────────────────────────────────────
+  ctx.strokeStyle = 'rgba(227,179,65,0.65)';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([7, 5]);
+  clipLine(0, 0,  1,  1);
+  clipLine(0, 0, -1,  1);
+  clipLine(0, 0,  1, -1);
+  clipLine(0, 0, -1, -1);
+  ctx.setLineDash([]);
+
+  // ── BOOSTED FRAME AXES ──────────────────────────────────────────────────
+  if (beta > 0.001) {
+    ctx.strokeStyle = '#f78166';
+    ctx.lineWidth = 2;
+    clipLine(0, 0, 1, beta);    // x′ axis (direction (1, β))
+    clipLine(0, 0, beta, 1);    // ct′ axis (direction (β, 1))
+
+    // Tick marks on boosted axes
+    // Perp to x′ direction (1,β)/len in canvas: perp canvas vector (β,1)/len
+    ctx.strokeStyle = '#f78166';
+    ctx.lineWidth = 1.5;
+    const len = Math.sqrt(1 + beta * beta);
+    const txp = beta / len, typ = 1 / len;   // perp to x′ axis (canvas coords)
+    const tctx = 1 / len, tcty = beta / len; // perp to ct′ axis
+
+    const TK = 5; // tick half-length px
+
+    for (let n = -gridR; n <= gridR; n++) {
+      if (n === 0) continue;
+
+      // x′ tick at x′=n: rest frame coords (nγ, nγβ)
+      {
+        const rx = n * gamma, rct = n * gamma * beta;
+        const [px, py] = toCanvas(rx, rct);
+        if (px > -TK && px < CW + TK && py > -TK && py < CH + TK) {
+          ctx.beginPath();
+          ctx.moveTo(px - txp * TK, py - typ * TK);
+          ctx.lineTo(px + txp * TK, py + typ * TK);
+          ctx.stroke();
+        }
+      }
+
+      // ct′ tick at ct′=n: rest frame coords (nγβ, nγ)
+      {
+        const rx = n * gamma * beta, rct = n * gamma;
+        const [px, py] = toCanvas(rx, rct);
+        if (px > -TK && px < CW + TK && py > -TK && py < CH + TK) {
+          ctx.beginPath();
+          ctx.moveTo(px - tctx * TK, py - tcty * TK);
+          ctx.lineTo(px + tctx * TK, py + tcty * TK);
+          ctx.stroke();
+        }
+      }
+    }
+  }
+
+  // ── REST FRAME AXES ─────────────────────────────────────────────────────
+  ctx.strokeStyle = '#58a6ff';
+  ctx.lineWidth = 2;
+  clipLine(0, 0, 1, 0);   // x axis
+  clipLine(0, 0, 0, 1);   // ct axis
+
+  // Rest frame tick marks
+  ctx.strokeStyle = '#58a6ff';
+  ctx.lineWidth = 1.5;
+  const TK = 5;
+  for (let n = -gridR; n <= gridR; n++) {
+    if (n === 0) continue;
+    const [px1, py1] = toCanvas(n, 0);
+    if (px1 >= 0 && px1 <= CW) {
+      ctx.beginPath(); ctx.moveTo(px1, py1 - TK); ctx.lineTo(px1, py1 + TK); ctx.stroke();
+    }
+    const [px2, py2] = toCanvas(0, n);
+    if (py2 >= 0 && py2 <= CH) {
+      ctx.beginPath(); ctx.moveTo(px2 - TK, py2); ctx.lineTo(px2 + TK, py2); ctx.stroke();
+    }
+  }
+
+  // ── TICK NUMBERS ────────────────────────────────────────────────────────
+  ctx.font = '11px "SF Mono", "Fira Code", monospace';
+  ctx.fillStyle = 'rgba(139,148,158,0.6)';
+  for (let n = -gridR + 1; n <= gridR - 1; n++) {
+    if (n === 0) continue;
+    const [px1, py1] = toCanvas(n, 0);
+    if (px1 >= 24 && px1 <= CW - 24) {
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillText(n, px1, py1 + 8);
+    }
+    const [px2, py2] = toCanvas(0, n);
+    if (py2 >= 24 && py2 <= CH - 24) {
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      ctx.fillText(n, px2 - 8, py2);
+    }
+  }
+
+  // ── AXIS LABELS ─────────────────────────────────────────────────────────
+  ctx.font = 'bold 15px -apple-system, BlinkMacSystemFont, sans-serif';
+
+  // x label (right end of x axis)
+  ctx.fillStyle = '#58a6ff';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+  ctx.fillText('x', CW - 22, oy - 6);
+
+  // ct label (top end of ct axis)
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.fillText('ct', ox + 7, 10);
+
+  // x′ and ct′ labels (if beta is significant)
+  if (beta > 0.03) {
+    ctx.fillStyle = '#f78166';
+
+    // x′: follow the axis to the right edge
+    const txDir = beta; // ct/x slope of x′ axis is β
+    // Find where x′ axis exits: right edge cx=CW → x=(CW-ox)/SCALE, ct=β*x
+    const xFarX  = (CW - ox) / SCALE - 0.5;
+    const xFarCt = xFarX * beta;
+    const [xlx, xly] = toCanvas(xFarX, xFarCt);
+    if (xly > 6 && xly < CH - 6) {
+      ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+      ctx.fillText("x\u2032", Math.min(xlx, CW - 28), xly - 4);
+    }
+
+    // ct′: follow the axis to the top edge
+    const ctFarCt = oy / SCALE - 0.3;
+    const ctFarX  = beta * ctFarCt;
+    const [ctlx, ctly] = toCanvas(ctFarX, ctFarCt);
+    if (ctlx > 6 && ctlx < CW - 6) {
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillText("ct\u2032", ctlx + 6, Math.max(ctly, 8));
+    }
+  }
+
+  // ── ORIGIN ──────────────────────────────────────────────────────────────
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(ox, oy, 3.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.font = '11px monospace';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.fillText('O', ox + 7, oy + 6);
+
+  // ── HOVER COORDINATES ───────────────────────────────────────────────────
+  if (mouseX !== undefined && mouseY !== undefined) {
+    const [x, ct] = fromCanvas(mouseX, mouseY);
+    const xp  = gamma * (x  - beta * ct);
+    const ctp = gamma * (ct - beta * x);
+    hoverEl.style.display = 'block';
+    hoverEl.innerHTML =
+      `<span class="blue">S &nbsp;</span> &nbsp;x = ${x.toFixed(2)}, &nbsp;ct = ${ct.toFixed(2)}<br>` +
+      `<span class="orange">S&prime; &nbsp;</span> x&prime; = ${xp.toFixed(2)}, ct&prime; = ${ctp.toFixed(2)}`;
+  } else {
+    hoverEl.style.display = 'none';
+  }
+}
+
+// ── Event listeners ──────────────────────────────────────────────────────────
+
+slider.addEventListener('input', () => draw());
+
+let lastMx, lastMy;
+
+canvas.addEventListener('mousemove', e => {
+  const r = canvas.getBoundingClientRect();
+  lastMx = e.clientX - r.left;
+  lastMy = e.clientY - r.top;
+  draw(lastMx, lastMy);
+});
+
+canvas.addEventListener('mouseleave', () => {
+  lastMx = lastMy = undefined;
+  draw();
+});
+
+draw();
+</script>
+</body>
+</html>
